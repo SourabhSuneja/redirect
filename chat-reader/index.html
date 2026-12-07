@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chat Reader</title>
+<style>
+:root{
+  --bg:#f0f2f5; --panel:#fff; --border:#e9edef; --text:#111b21; --dim:#667781;
+  --accent:#00a884; --bubble-in:#fff; --bubble-out:#d9fdd3; --chat-bg:#efeae2;
+  --hover:#f5f6f6; --header:#f0f2f5; --mark:#fff3a3; --danger:#d9534f;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111b21; --panel:#111b21; --border:#2a3942; --text:#e9edef; --dim:#8696a0;
+    --accent:#00a884; --bubble-in:#202c33; --bubble-out:#005c4b; --chat-bg:#0b141a;
+    --hover:#202c33; --header:#202c33; --mark:#665c00; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111b21; --panel:#111b21; --border:#2a3942; --text:#e9edef; --dim:#8696a0;
+  --accent:#00a884; --bubble-in:#202c33; --bubble-out:#005c4b; --chat-bg:#0b141a;
+  --hover:#202c33; --header:#202c33; --mark:#665c00; color-scheme: dark;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:50;background:var(--header);}
+button{font-family:inherit;cursor:pointer;}
+a{color:var(--accent);}
+/* Lock screen */
+#lock{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--chat-bg);z-index:100;padding:16px;}
+#lock .box{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:28px 24px;width:100%;max-width:320px;text-align:center;}
+#lock h1{font-size:18px;margin:0 0 4px;}
+#lock p{color:var(--dim);font-size:13px;margin:0 0 16px;}
+#lock input{width:100%;padding:11px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:15px;margin-bottom:10px;}
+#lock button{width:100%;padding:11px;border:none;border-radius:8px;background:var(--accent);color:#fff;font-size:15px;font-weight:600;}
+#lock .err{color:var(--danger);font-size:13px;min-height:18px;margin-bottom:6px;}
+/* App */
+#app{display:none;height:100vh;height:100dvh;}
+#app.ready{display:flex;}
+#sidebar{width:380px;max-width:100%;border-right:1px solid var(--border);display:flex;flex-direction:column;background:var(--panel);}
+.sb-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--header);top:env(safe-area-inset-top,0px);}
+.sb-header h2{margin:0;font-size:19px;}
+.icon-btn{background:none;border:none;color:var(--text);font-size:19px;padding:6px;border-radius:50%;}
+.icon-btn:hover{background:var(--hover);}
+.sb-search{padding:8px 12px;}
+.sb-search input{width:100%;padding:8px 12px;border-radius:20px;border:none;background:var(--bg);color:var(--text);font-size:14px;}
+#chat-list{flex:1;overflow-y:auto;}
+.chat-item{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border);}
+.chat-item:hover,.chat-item.active{background:var(--hover);cursor:pointer;}
+.avatar{width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;flex-shrink:0;font-size:16px;}
+.chat-meta{flex:1;min-width:0;}
+.chat-meta .name{font-weight:600;font-size:15px;}
+.chat-meta .preview{color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.chat-meta .date{color:var(--dim);font-size:11px;float:right;}
+.result-item{padding:10px 16px;border-bottom:1px solid var(--border);}
+.result-item:hover{background:var(--hover);cursor:pointer;}
+.result-item .who{font-weight:600;font-size:13px;}
+.result-item .snippet{font-size:13px;color:var(--dim);}
+#chat-panel{flex:1;display:flex;flex-direction:column;background:var(--chat-bg);min-width:0;}
+#empty-state{flex:1;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:14px;}
+.conv-header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--header);border-bottom:1px solid var(--border);}
+.conv-header .back-btn{display:none;background:none;border:none;font-size:20px;color:var(--text);}
+.conv-header .cname{font-weight:600;flex:1;font-size:16px;}
+.conv-search{display:none;align-items:center;gap:6px;padding:8px 14px;background:var(--header);border-bottom:1px solid var(--border);}
+.conv-search.open{display:flex;}
+.conv-search input{flex:1;padding:7px 10px;border-radius:16px;border:none;background:var(--bg);color:var(--text);}
+.conv-search .count{font-size:12px;color:var(--dim);white-space:nowrap;}
+#messages{flex:1;overflow-y:auto;padding:14px 4%;display:flex;flex-direction:column;gap:2px;}
+.date-chip{align-self:center;background:var(--panel);color:var(--dim);font-size:12px;padding:5px 12px;border-radius:8px;margin:10px 0;}
+.call-chip{align-self:center;background:var(--panel);color:var(--dim);font-size:12px;padding:5px 12px;border-radius:10px;margin:4px 0;}
+.row{display:flex;margin:2px 0;}
+.row.out{justify-content:flex-end;}
+.bubble{max-width:72%;padding:6px 9px;border-radius:8px;position:relative;font-size:14.5px;line-height:1.4;word-wrap:break-word;white-space:pre-wrap;box-shadow:0 1px 1px rgba(0,0,0,.08);}
+.row.in .bubble{background:var(--bubble-in);border-top-left-radius:0;}
+.row.out .bubble{background:var(--bubble-out);border-top-right-radius:0;}
+.sender{font-weight:600;font-size:12.5px;color:var(--accent);margin-bottom:2px;}
+.quote{border-left:3px solid var(--accent);background:rgba(128,128,128,.12);border-radius:4px;padding:4px 7px;margin-bottom:4px;font-size:13px;opacity:.85;}
+.quote .qwho{font-weight:600;color:var(--accent);font-size:12px;}
+.meta{font-size:11px;color:var(--dim);float:right;margin:4px 0 -2px 8px;}
+.copy-btn{position:absolute;top:2px;right:-26px;background:none;border:none;color:var(--dim);font-size:13px;opacity:0;}
+.bubble:hover .copy-btn{opacity:1;}
+.row.in .copy-btn{right:auto;left:-26px;}
+.media-chip{display:flex;align-items:center;gap:6px;color:var(--dim);font-style:italic;font-size:13.5px;}
+.media-chip .bad{color:var(--danger);}
+mark{background:var(--mark);color:inherit;border-radius:2px;}
+.footer-bar{padding:8px 14px;background:var(--header);border-top:1px solid var(--border);color:var(--dim);font-size:12px;text-align:center;}
+@media (max-width:768px){
+  #sidebar{width:100%;}
+  #app.chat-open #sidebar{display:none;}
+  #app:not(.chat-open) #chat-panel{display:none;}
+  .conv-header .back-btn{display:block;}
+}
+</style>
+</head>
+<body>
+
+<div id="lock">
+  <div class="box">
+    <h1>🔒 Chat Reader</h1>
+    <p>Enter password to continue</p>
+    <div class="err" id="lockErr"></div>
+    <input type="password" id="pwInput" placeholder="Password" autofocus>
+    <button id="pwBtn">Unlock</button>
+  </div>
+</div>
+
+<div id="app">
+  <div id="sidebar">
+    <div class="sb-header">
+      <h2>Chats</h2>
+      <button class="icon-btn" id="themeBtn" title="Toggle theme">🌓</button>
+    </div>
+    <div class="sb-search"><input id="globalSearch" placeholder="Search all chats..."></div>
+    <div id="chat-list"></div>
+  </div>
+  <div id="chat-panel">
+    <div id="empty-state">Select a chat to start reading</div>
+    <div id="conversation" style="display:none;flex-direction:column;flex:1;min-height:0;">
+      <div class="conv-header">
+        <button class="back-btn" id="backBtn">←</button>
+        <div class="avatar" id="convAvatar" style="width:38px;height:38px;font-size:14px;"></div>
+        <div class="cname" id="convName"></div>
+        <button class="icon-btn" id="searchToggle" title="Search in chat">🔍</button>
+      </div>
+      <div class="conv-search" id="convSearch">
+        <input id="convSearchInput" placeholder="Search in this chat...">
+        <span class="count" id="convCount"></span>
+        <button class="icon-btn" id="prevMatch">↑</button>
+        <button class="icon-btn" id="nextMatch">↓</button>
+        <button class="icon-btn" id="closeSearch">✕</button>
+      </div>
+      <div id="messages"></div>
+      <div class="footer-bar">📖 Read-only viewer — sending messages is disabled</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PASSWORD = "secret780";
+const BASE_URL = "https://pub-f87d1a2045ce471e92b38057afcf3b65.r2.dev/chats/";
+// Add new chats here as they become available.
+const CHAT_FILES = [
+  { file: "sp-65-xy-87-bk.md", name: "Sparsh Jain" },
+  { file: "vin-65-tx-90-od.md", name: "Vinit" }
+];
+const ME = "Kanak";
+
+// ---------- auth ----------
+const lock = document.getElementById('lock'), app = document.getElementById('app');
+function unlock(){ lock.style.display='none'; app.classList.add('ready'); initApp(); }
+if(localStorage.getItem('cr_auth')==='1') unlock();
+document.getElementById('pwBtn').onclick = tryPw;
+document.getElementById('pwInput').addEventListener('keydown', e=>{ if(e.key==='Enter') tryPw(); });
+function tryPw(){
+  const v = document.getElementById('pwInput').value;
+  if(v === PASSWORD){ localStorage.setItem('cr_auth','1'); unlock(); }
+  else { document.getElementById('lockErr').textContent = 'Incorrect password'; }
+}
+
+// ---------- theme ----------
+function applyTheme(t){ if(t) document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
+applyTheme(localStorage.getItem('cr_theme'));
+document.getElementById('themeBtn').onclick = ()=>{
+  const cur = localStorage.getItem('cr_theme');
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const order = prefersDark ? ['', 'light', 'dark'] : ['', 'dark', 'light'];
+  const next = order[(order.indexOf(cur||'')+1)%order.length];
+  localStorage.setItem('cr_theme', next); applyTheme(next);
+};
+
+// ---------- parsing ----------
+function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+const URL_RE = /(https?:\/\/[^\s]+)/g;
+function linkify(s){ return escapeHtml(s).replace(URL_RE, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`); }
+
+function parseChat(raw){
+  const lines = raw.split(/\r?\n/);
+  const msgRe = /^\[(\d{1,2}:\d{2}\s?[AP]M)\]\s+(?:\*\*(.*?):\*\*|__\[(.*?)\]__)(.*)$/;
+  const dateRe = /^##\s+(.+)$/;
+  const quoteRe = /^>\s*_(.*?):\s*(.*)_\s*$/;
+  let currentDate = '', i = 0;
+  const msgs = [];
+  while(i < lines.length){
+    const line = lines[i];
+    const dm = dateRe.exec(line);
+    if(dm){ currentDate = dm[1].trim(); i++; continue; }
+    const mm = msgRe.exec(line);
+    if(mm){
+      const [, time, sender, callLabel, rest] = mm;
+      const msg = { date: currentDate, time, sender: callLabel ? null : (sender||'').trim(),
+        isCall: !!callLabel, text: (rest||'').trim(), replyTo: null };
+      i++;
+      const body = [];
+      while(i < lines.length){
+        const l = lines[i];
+        if(l.trim()===''){ i++; break; }
+        if(dateRe.test(l) || msgRe.test(l) || l.trim()==='---') break;
+        body.push(l); i++;
+      }
+      if(body.length){
+        const q = quoteRe.exec(body[0]);
+        if(q){ msg.replyTo = { sender: q[1].trim(), text: q[2].trim() }; msg.text = body.slice(1).join('\n').trim(); }
+        else { msg.text = (msg.text ? msg.text+'\n' : '') + body.join('\n'); msg.text = msg.text.trim(); }
+      }
+      classify(msg);
+      msgs.push(msg);
+      continue;
+    }
+    i++;
+  }
+  return msgs;
+}
+
+function classify(msg){
+  if(msg.isCall){ msg.kind='call'; return; }
+  const t = msg.text;
+  const mediaM = /^\[(Image|Video|Audio|GIF|Sticker|Document|Contact Card)\]$/i.exec(t.trim());
+  if(mediaM){ msg.kind='media'; msg.mediaType = mediaM[1]; return; }
+  // corrupted inline media blob, possibly with a trailing live location
+  if(t.length > 250 && /^[A-Za-z0-9+/=]{200,}/.test(t.replace(/\s+/g,''))){
+    const loc = /Live location:\s*(-?\d+\.\d+),\s*(-?\d+\.\d+)[^\n]*?(https?:\/\/\S+)?/i.exec(t);
+    if(loc){ msg.kind='location'; msg.lat=loc[1]; msg.lng=loc[2]; msg.mapUrl = loc[3] || `https://maps.google.com/?q=${loc[1]},${loc[2]}`; return; }
+    msg.kind='corrupted'; return;
+  }
+  msg.kind='text';
+}
+
+// ---------- state & render ----------
+let chats = []; // {name, file, msgs, loaded, error}
+let activeChat = null;
+let convMatches = [], convMatchIdx = -1;
+
+async function initApp(){
+  chats = CHAT_FILES.map(c => ({ name: c.name, file: c.file, msgs: [], loaded:false, error:null }));
+  renderChatList();
+  await Promise.all(chats.map(loadChat));
+  renderChatList();
+}
+
+async function loadChat(c){
+  try{
+    const res = await fetch(BASE_URL + c.file);
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const raw = await res.text();
+    c.msgs = parseChat(raw).map(m => ({...m, sender: m.sender==='You' ? ME : m.sender }));
+    c.loaded = true;
+  }catch(e){ c.error = e.message || 'Failed to load'; }
+}
+
+function initials(name){ return (name||'?').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase(); }
+
+function renderChatList(){
+  const list = document.getElementById('chat-list');
+  list.innerHTML = '';
+  chats.forEach((c, idx) => {
+    const last = c.msgs[c.msgs.length-1];
+    const div = document.createElement('div');
+    div.className = 'chat-item' + (activeChat===idx ? ' active':'');
+    div.innerHTML = `<div class="avatar">${initials(c.name)}</div>
+      <div class="chat-meta">
+        <span class="date">${last?escapeHtml(last.date.replace(/, \d{4}$/,'')):''}</span>
+        <div class="name">${escapeHtml(c.name)}</div>
+        <div class="preview">${!c.loaded && !c.error ? 'Loading…' : c.error ? '⚠️ '+escapeHtml(c.error) : last ? previewText(last) : 'No messages'}</div>
+      </div>`;
+    div.onclick = () => openChat(idx);
+    list.appendChild(div);
+  });
+}
+function previewText(m){
+  if(m.kind==='call') return '📞 Call';
+  if(m.kind==='media') return '📎 '+m.mediaType;
+  if(m.kind==='location') return '📍 Location';
+  if(m.kind==='corrupted') return '⚠️ Unsupported media';
+  return escapeHtml((m.text||'').slice(0,60));
+}
+
+function openChat(idx){
+  activeChat = idx;
+  document.getElementById('app').classList.add('chat-open');
+  document.getElementById('empty-state').style.display='none';
+  const conv = document.getElementById('conversation');
+  conv.style.display='flex';
+  const c = chats[idx];
+  document.getElementById('convName').textContent = c.name;
+  document.getElementById('convAvatar').textContent = initials(c.name);
+  closeConvSearch();
+  renderMessages(c);
+  renderChatList();
+}
+document.getElementById('backBtn').onclick = () => {
+  document.getElementById('app').classList.remove('chat-open');
+};
+
+function bubbleHtml(m, highlightTerm){
+  const hl = s => highlightTerm ? escapeHtml(s).replace(new RegExp(highlightTerm.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'ig'), x=>`<mark>${x}</mark>`) : linkify(s);
+  let inner = '';
+  if(m.replyTo) inner += `<div class="quote"><div class="qwho">${escapeHtml(m.replyTo.sender)}</div>${escapeHtml(m.replyTo.text)}</div>`;
+  if(m.kind==='media') inner += `<div class="media-chip">📎 ${m.mediaType} <span style="opacity:.7">(not available in export)</span></div>`;
+  else if(m.kind==='location') inner += `📍 <a href="${m.mapUrl}" target="_blank" rel="noopener">Live location shared</a>`;
+  else if(m.kind==='corrupted') inner += `<div class="media-chip"><span class="bad">⚠️ Corrupted/unsupported media data</span></div>`;
+  else inner += highlightTerm ? hl(m.text) : linkify(m.text);
+  inner += `<span class="meta">${m.time}</span>`;
+  return inner;
+}
+
+function renderMessages(c, highlightTerm, scrollToIdx){
+  const wrap = document.getElementById('messages');
+  wrap.innerHTML = '';
+  let lastDate = null;
+  c.msgs.forEach((m, i) => {
+    if(m.date !== lastDate){
+      const d = document.createElement('div'); d.className='date-chip'; d.textContent = m.date; wrap.appendChild(d);
+      lastDate = m.date;
+    }
+    if(m.kind==='call'){
+      const d = document.createElement('div'); d.className='call-chip'; d.textContent = `📞 Call · ${m.time}`; wrap.appendChild(d);
+      return;
+    }
+    const isMe = m.sender === ME;
+    const row = document.createElement('div');
+    row.className = 'row ' + (isMe ? 'out':'in');
+    row.dataset.idx = i;
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    let head = !isMe ? `<div class="sender">${escapeHtml(m.sender||'Unknown')}</div>` : '';
+    bubble.innerHTML = head + bubbleHtml(m, highlightTerm) + `<button class="copy-btn" title="Copy">📋</button>`;
+    bubble.querySelector('.copy-btn').onclick = (e) => { e.stopPropagation(); navigator.clipboard.writeText(m.text || ''); };
+    row.appendChild(bubble);
+    wrap.appendChild(row);
+  });
+  if(scrollToIdx!=null){
+    const el = wrap.querySelector(`[data-idx="${scrollToIdx}"]`);
+    if(el) el.scrollIntoView({block:'center'});
+  } else wrap.scrollTop = wrap.scrollHeight;
+}
+
+// ---------- in-chat search ----------
+const searchToggle = document.getElementById('searchToggle');
+const convSearch = document.getElementById('convSearch');
+const convSearchInput = document.getElementById('convSearchInput');
+searchToggle.onclick = () => { convSearch.classList.toggle('open'); if(convSearch.classList.contains('open')) convSearchInput.focus(); };
+document.getElementById('closeSearch').onclick = closeConvSearch;
+function closeConvSearch(){ convSearch.classList.remove('open'); convSearchInput.value=''; convMatches=[]; convMatchIdx=-1; document.getElementById('convCount').textContent=''; if(activeChat!=null) renderMessages(chats[activeChat]); }
+convSearchInput.addEventListener('input', () => {
+  const c = chats[activeChat]; if(!c) return;
+  const term = convSearchInput.value.trim();
+  renderMessages(c, term);
+  convMatches = c.msgs.map((m,i)=> term && m.text && m.text.toLowerCase().includes(term.toLowerCase()) ? i : -1).filter(i=>i>=0);
+  convMatchIdx = convMatches.length ? 0 : -1;
+  updateMatchCount();
+  if(convMatchIdx>=0) renderMessages(c, term, convMatches[convMatchIdx]);
+});
+function updateMatchCount(){ document.getElementById('convCount').textContent = convMatches.length ? `${convMatchIdx+1}/${convMatches.length}` : '0/0'; }
+document.getElementById('nextMatch').onclick = () => { if(!convMatches.length) return; convMatchIdx=(convMatchIdx+1)%convMatches.length; updateMatchCount(); renderMessages(chats[activeChat], convSearchInput.value, convMatches[convMatchIdx]); };
+document.getElementById('prevMatch').onclick = () => { if(!convMatches.length) return; convMatchIdx=(convMatchIdx-1+convMatches.length)%convMatches.length; updateMatchCount(); renderMessages(chats[activeChat], convSearchInput.value, convMatches[convMatchIdx]); };
+
+// ---------- global search ----------
+const globalSearch = document.getElementById('globalSearch');
+globalSearch.addEventListener('input', () => {
+  const term = globalSearch.value.trim().toLowerCase();
+  const list = document.getElementById('chat-list');
+  if(!term){ renderChatList(); return; }
+  list.innerHTML = '';
+  chats.forEach((c, ci) => {
+    c.msgs.forEach((m, mi) => {
+      if(m.text && m.text.toLowerCase().includes(term)){
+        const div = document.createElement('div');
+        div.className = 'result-item';
+        div.innerHTML = `<div class="who">${escapeHtml(c.name)} · ${escapeHtml(m.sender||'')} · ${m.time}</div><div class="snippet">${escapeHtml(m.text.slice(0,90))}</div>`;
+        div.onclick = () => { globalSearch.value=''; openChat(ci); setTimeout(()=>renderMessages(chats[ci], null, mi), 0); };
+        list.appendChild(div);
+      }
+    });
+  });
+  if(!list.children.length) list.innerHTML = '<div class="result-item">No matches found</div>';
+});
+</script>
+</body>
+</html>
