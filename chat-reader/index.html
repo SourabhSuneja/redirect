@@ -149,6 +149,11 @@ const CHAT_FILES = [
 ];
 const ME = "Kanak";
 
+// ---------- shared state (must be declared before auth check below) ----------
+let chats = []; // {name, file, msgs, loaded, error}
+let activeChat = null;
+let convMatches = [], convMatchIdx = -1;
+
 // ---------- auth ----------
 const lock = document.getElementById('lock'), app = document.getElementById('app');
 function unlock(){ lock.style.display='none'; app.classList.add('ready'); initApp(); }
@@ -230,10 +235,6 @@ function classify(msg){
 }
 
 // ---------- state & render ----------
-let chats = []; // {name, file, msgs, loaded, error}
-let activeChat = null;
-let convMatches = [], convMatchIdx = -1;
-
 async function initApp(){
   chats = CHAT_FILES.map(c => ({ name: c.name, file: c.file, msgs: [], loaded:false, error:null }));
   renderChatList();
