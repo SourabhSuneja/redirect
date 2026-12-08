@@ -145,7 +145,12 @@ const BASE_URL = "https://pub-f87d1a2045ce471e92b38057afcf3b65.r2.dev/chats/";
 // Add new chats here as they become available.
 const CHAT_FILES = [
   { file: "sp-65-xy-87-bk.md", name: "Sparsh Jain" },
-  { file: "vin-65-tx-90-od.md", name: "Vinit" }
+  { file: "vin-65-tx-90-od.md", name: "Vinit" },
+  { file: "8815684103.md", name: "8815684103" },
+  { file: "8971384245.md", name: "8971384245" },
+  { file: "8076910542.md", name: "8076910542" },
+  { file: "9358509814.md", name: "9358509814" },
+  { file: "8377068431.md", name: "8377068431" },
 ];
 const ME = "Kanak";
 
@@ -157,7 +162,7 @@ let convMatches = [], convMatchIdx = -1;
 // ---------- auth ----------
 const lock = document.getElementById('lock'), app = document.getElementById('app');
 function unlock(){ lock.style.display='none'; app.classList.add('ready'); initApp(); }
-if(localStorage.getItem('cr_auth')==='1') unlock();
+// if(localStorage.getItem('cr_auth')==='1') unlock();
 document.getElementById('pwBtn').onclick = tryPw;
 document.getElementById('pwInput').addEventListener('keydown', e=>{ if(e.key==='Enter') tryPw(); });
 function tryPw(){
